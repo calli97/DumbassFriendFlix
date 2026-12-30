@@ -5,15 +5,18 @@ import { Button } from '../ui/Button';
 
 interface UserLayoutProps {
   children: ReactNode;
+  /** Use the full width of the window */
+  wide?: boolean;
 }
 
 const navLinks = [
   { to: '/profile', label: 'Profile' },
   { to: '/videos', label: 'Videos' },
+  { to: '/games', label: 'Games' },
   { to: '/requests', label: 'Requests' },
 ];
 
-export function UserLayout({ children }: UserLayoutProps) {
+export function UserLayout({ children, wide = false }: UserLayoutProps) {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
 
@@ -24,7 +27,7 @@ export function UserLayout({ children }: UserLayoutProps) {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200 px-6 py-0 flex items-center justify-between">
+      <header className="bg-white border-b border-slate-200 px-6 py-0 flex items-center justify-between gap-4 overflow-x-auto">
         <div className="flex items-center gap-8">
           <div className="flex items-center gap-2 py-3">
             <img src="/img/Magios.png" alt="Magiosflix" className="h-7 w-auto" />
@@ -59,7 +62,7 @@ export function UserLayout({ children }: UserLayoutProps) {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-10">{children}</main>
+      <main className={wide ? 'px-4 py-6' : 'max-w-5xl mx-auto px-4 py-10'}>{children}</main>
     </div>
   );
 }

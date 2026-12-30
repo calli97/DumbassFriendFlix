@@ -5,15 +5,18 @@ import { Button } from '../ui/Button';
 
 interface AdminLayoutProps {
   children: ReactNode;
+  /** Use the full width of the window */
+  wide?: boolean;
 }
 
 const navLinks = [
   { to: '/users', label: 'Users' },
   { to: '/media', label: 'Media' },
   { to: '/requests', label: 'Requests' },
+  { to: '/games', label: 'Games' },
 ];
 
-export function AdminLayout({ children }: AdminLayoutProps) {
+export function AdminLayout({ children, wide = false }: AdminLayoutProps) {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
 
@@ -24,7 +27,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <header className="bg-white border-b border-slate-200 px-6 py-0 flex items-center justify-between">
+      <header className="bg-white border-b border-slate-200 px-6 py-0 flex items-center justify-between gap-4 overflow-x-auto">
         {/* Brand + nav */}
         <div className="flex items-center gap-8">
           <div className="flex items-center gap-2 py-3">
@@ -61,7 +64,7 @@ export function AdminLayout({ children }: AdminLayoutProps) {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-10">{children}</main>
+      <main className={wide ? 'px-4 py-6' : 'max-w-5xl mx-auto px-4 py-10'}>{children}</main>
     </div>
   );
 }
