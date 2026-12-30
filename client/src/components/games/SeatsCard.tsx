@@ -14,6 +14,7 @@ export function SeatsCard({ r }: { r: GameRoom }) {
   const mine = room.seats.find((s) => s.userId === you.userId);
   const colors = game.colors ?? [];
   const taken = new Set(room.seats.filter((s) => s !== mine).map((s) => s.color));
+  const saved = room.loaded !== undefined;
   const online = new Set(room.members.filter((m) => m.online).map((m) => m.userId));
 
   function sit(seat: number) {
@@ -26,37 +27,53 @@ export function SeatsCard({ r }: { r: GameRoom }) {
       <CardHeader className="flex items-center justify-between">
         <h2 className="font-semibold text-slate-900">Seats</h2>
         <span className="text-sm text-slate-500">
-          {room.seats.length} of {game.players.min}–{game.players.max}
+          {saved
+            ? `${room.seats.filter((s) => s.userId).length} of ${room.seats.filter((s) => !s.left).length}`
+            : `${room.seats.length} of ${game.players.min}–${game.players.max}`}
         </span>
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
+        {saved && (
+          <p className="text-sm text-slate-500">
+            Each seat is kept for whoever played it. If someone can&apos;t make it, {isHost ? 'you' : room.hostName} can free
+            their seat for someone else.
+          </p>
+        )}
         <ol className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {Array.from({ length: game.players.max }, (_, i) => {
+          {(saved ? room.seats.map((s) => s.seat) : Array.from({ length: game.players.max }, (_, i) => i)).map((i) => {
             const seat = room.seats.find((s) => s.seat === i);
+            const free = !seat || (saved && !seat.userId && !seat.left);
             return (
               <li
                 key={i}
                 className={[
                   'flex items-center gap-2 rounded-lg border px-3 min-h-[3rem] text-sm',
-                  seat ? 'border-slate-300' : 'border-dashed border-slate-300',
+                  free ? 'border-dashed border-slate-300' : 'border-slate-300',
                   seat && seat === mine ? 'bg-indigo-50 border-indigo-300' : '',
                 ].join(' ')}
               >
                 <span className="text-slate-400 w-4">{i + 1}</span>
-                {seat ? (
+                {seat && free && (
+                  <>
+                    <ColorDot color={seat.color} />
+                    <span className="flex-1 min-w-0 truncate text-slate-500">{seat.name}&apos;s seat</span>
+                  </>
+                )}
+                {seat && !free ? (
                   <>
                     <ColorDot color={seat.color} />
                     <span className="flex-1 min-w-0 truncate font-medium text-slate-800">
                       {seat.name}
                       {seat === mine && <span className="font-normal text-slate-500"> (you)</span>}
-                      {!online.has(seat.userId) && <span className="font-normal text-slate-500"> (offline)</span>}
+                      {seat.left && <span className="font-normal text-slate-500"> (left)</span>}
+                      {!seat.left && !online.has(seat.userId) && <span className="font-normal text-slate-500"> (offline)</span>}
                     </span>
                     {seat === mine && (
                       <Button variant="ghost" size="sm" onClick={() => send({ t: 'seat.leave' })}>
                         Leave
                       </Button>
                     )}
-                    {isHost && seat !== mine && (
+                    {isHost && seat !== mine && !seat.left && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -68,7 +85,7 @@ export function SeatsCard({ r }: { r: GameRoom }) {
                     )}
                   </>
                 ) : (
-                  <Button variant="ghost" size="sm" className="-ml-2" onClick={() => sit(i)}>
+                  <Button variant="ghost" size="sm" className={seat ? '' : '-ml-2'} onClick={() => sit(i)}>
                     {mine ? 'Move here' : 'Sit here'}
                   </Button>
                 )}
@@ -77,7 +94,7 @@ export function SeatsCard({ r }: { r: GameRoom }) {
           })}
         </ol>
 
-        {mine && colors.length > 0 && (
+        {mine && !saved && colors.length > 0 && (
           <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Your color">
             <span className="text-sm text-slate-600">Your color</span>
             {colors.map((c) => (

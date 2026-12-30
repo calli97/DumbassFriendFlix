@@ -4,11 +4,13 @@ import { useShownStatus } from '../../hooks/useShownStatus';
 import { Button } from '../ui/Button';
 import { ColorDot } from './ColorDot';
 import { GameFrame } from './GameFrame';
+import { SaveGameModal } from './SaveGameModal';
 
 /** The match: whose turn it is, the game and, at the end, the result. */
 export function MatchView({ r }: { r: GameRoom }) {
   const { room, match, you, send } = r;
   const [shownSeq, setShownSeq] = useState<number | null>(null);
+  const [saveOpen, setSaveOpen] = useState(false);
   const status = useShownStatus(match, shownSeq);
   if (!room?.game || !match || !you) return null;
 
@@ -18,7 +20,7 @@ export function MatchView({ r }: { r: GameRoom }) {
   const myTurn = match.me !== null && active.includes(match.me);
 
   function endMatch() {
-    if (confirm('End this match for everyone? It can\'t be resumed.')) send({ t: 'host.reset' });
+    if (confirm('End this match for everyone? You can only continue what was saved with Save game.')) send({ t: 'host.reset' });
   }
 
   return (
@@ -84,12 +86,23 @@ export function MatchView({ r }: { r: GameRoom }) {
           {match.me === null ? 'You are watching' : myTurn ? <b className="text-indigo-700">Your turn!</b> : ''}
           {status?.phase === 'playing' && status.label && `${match.me === null || myTurn ? ' · ' : ''}${status.label}`}
         </span>
-        {isHost && room.phase === 'playing' && (
-          <Button variant="secondary" size="sm" className="ml-auto" onClick={endMatch}>
-            End match
-          </Button>
+        {room.phase === 'playing' && (
+          <div className="ml-auto flex gap-2">
+            {(isHost || match.me !== null) && (
+              <Button variant="secondary" size="sm" onClick={() => setSaveOpen(true)}>
+                Save game
+              </Button>
+            )}
+            {isHost && (
+              <Button variant="secondary" size="sm" onClick={endMatch}>
+                End match
+              </Button>
+            )}
+          </div>
         )}
       </div>
+
+      <SaveGameModal open={saveOpen && room.phase === 'playing'} onClose={() => setSaveOpen(false)} r={r} />
 
       <GameFrame key={match.match} r={r} room={room} game={room.game} match={match} onShown={setShownSeq} />
     </div>

@@ -64,6 +64,9 @@ export function useGameRoom(roomId: string) {
           case 'match.moveResult':
             moveListeners.current.forEach((listener) => listener(m.moveId, m.ok, m.error));
             break;
+          case 'match.saved':
+            setNotice(`${m.by} saved the game as "${m.name}"`);
+            break;
           case 'error':
             setNotice(m.message);
             break;

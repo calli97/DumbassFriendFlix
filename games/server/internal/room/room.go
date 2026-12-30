@@ -78,6 +78,8 @@ type Room struct {
 	match     *gameengine.Match
 	matchID   *int64
 	players   map[string]string // userID -> playerID during the match
+	saveID    *int64            // saved game this match comes from or was last saved to
+	loaded    *db.Save          // saved game to go on with, while configuring
 
 	clients   map[*Client]struct{}
 	members   map[string]*memberState // by userID
@@ -91,13 +93,14 @@ type Room struct {
 type setup struct {
 	Seats   []Seat            `json:"seats"`
 	Options game.OptionValues `json:"options"`
+	SaveID  *int64            `json:"saveId,omitempty"`
 }
 
 // save writes the room down. A failure is logged: the match itself is saved by
 // the engine on every move, and that one does reject the move.
 func (r *Room) save(ctx context.Context) {
 	r.updatedAt = r.hub.now()
-	s, _ := json.Marshal(setup{Seats: r.sortedSeats(), Options: r.options})
+	s, _ := json.Marshal(setup{Seats: r.sortedSeats(), Options: r.options, SaveID: r.saveID})
 	row := db.Room{ID: r.id, Name: r.name, HostID: r.hostID, HostName: r.hostName, GameID: r.gameID,
 		Setup: string(s), MatchID: r.matchID, CreatedAt: r.createdAt, UpdatedAt: r.updatedAt}
 	if err := r.hub.DB.WithContext(context.WithoutCancel(ctx)).Save(&row).Error; err != nil {
@@ -146,7 +149,10 @@ func (r *Room) sendErr(c *Client, code, msg string) {
 
 func (r *Room) state() State {
 	st := State{ID: r.id, Name: r.name, Phase: r.phase, HostID: r.hostID, HostName: r.hostName,
-		Members: []Member{}, Seats: r.sortedSeats(), Options: r.options}
+		Members: []Member{}, Seats: r.sortedSeats(), Options: r.options, SaveID: r.saveID}
+	if r.loaded != nil {
+		st.Loaded = r.loaded.Name
+	}
 	for _, id := range r.order {
 		st.Members = append(st.Members, r.members[id].Member)
 	}
@@ -341,12 +347,16 @@ func (r *Room) Handle(ctx context.Context, c *Client, data []byte) {
 		r.chooseGame(ctx, c, m.Game)
 	case "host.setOptions":
 		r.setOptions(ctx, c, m.Options)
+	case "host.loadSave":
+		r.loadSave(ctx, c, m.SaveID)
 	case "host.start":
 		r.start(ctx, c)
 	case "host.reset":
 		r.reset(ctx, c)
 	case "host.removePlayer":
 		r.removePlayer(ctx, c, m.PlayerID)
+	case "match.save":
+		r.saveMatch(ctx, c, m.Name, m.SaveID)
 	case "match.move":
 		r.move(ctx, c, m.MoveID, m.Move)
 	default:
@@ -395,6 +405,10 @@ func (r *Room) takeSeat(ctx context.Context, c *Client, seat *int, color string)
 		r.sendErr(c, "wrong_phase", "Seats are chosen before the match starts")
 		return
 	}
+	if r.loaded != nil {
+		r.takeSavedSeat(ctx, c, seat)
+		return
+	}
 	man := r.pkg.Manifest
 	if seat == nil || *seat < 0 || *seat >= man.Players.Max {
 		r.sendErr(c, "bad_seat", "That seat doesn't exist")
@@ -432,7 +446,11 @@ func (r *Room) freeSeat(ctx context.Context, c *Client, seat *int) {
 		r.sendErr(c, "bad_seat", "That seat doesn't exist")
 		return
 	}
-	delete(r.seats, *seat)
+	if r.loaded != nil {
+		r.vacate(*seat)
+	} else {
+		delete(r.seats, *seat)
+	}
 	r.dropAway()
 	r.changed(ctx)
 }
@@ -474,6 +492,14 @@ func (r *Room) chooseGame(ctx context.Context, c *Client, id string) {
 	if r.phase == PhaseUnavailable && !r.dropMatch(ctx, c) {
 		return
 	}
+	if r.loaded != nil {
+		// Seats were kept for whoever played it: only those here stay.
+		for n, s := range r.seats {
+			if !r.online(s.UserID) {
+				delete(r.seats, n)
+			}
+		}
+	}
 	r.toConfiguring()
 	// Seats stay when they fit; colors belong to each game.
 	r.gameID, r.pkg, r.options = pkg.Manifest.ID, pkg, pkg.Manifest.DefaultOptions()
@@ -509,6 +535,10 @@ func (r *Room) setOptions(ctx context.Context, c *Client, opts game.OptionValues
 		r.sendErr(c, "wrong_phase", "Options are chosen before the match starts")
 		return
 	}
+	if r.loaded != nil {
+		r.sendErr(c, "wrong_phase", "A saved game goes on with its own options")
+		return
+	}
 	merged, err := r.pkg.Manifest.MergeOptions(r.options, opts)
 	if err != nil {
 		r.sendErr(c, "bad_options", err.Error())
@@ -521,6 +551,10 @@ func (r *Room) setOptions(ctx context.Context, c *Client, opts game.OptionValues
 func (r *Room) start(ctx context.Context, c *Client) {
 	if r.phase != PhaseConfiguring {
 		r.sendErr(c, "wrong_phase", "There is no match to start")
+		return
+	}
+	if r.loaded != nil {
+		r.resume(ctx, c)
 		return
 	}
 	man := r.pkg.Manifest
@@ -566,7 +600,7 @@ func (r *Room) dropMatch(ctx context.Context, c *Client) bool {
 
 // toConfiguring clears the table and keeps whoever is still seated.
 func (r *Room) toConfiguring() {
-	r.match, r.matchID, r.players = nil, nil, nil
+	r.match, r.matchID, r.players, r.saveID, r.loaded = nil, nil, nil, nil, nil
 	r.phase = PhaseConfiguring
 	for n, s := range r.seats {
 		if s.UserID == "" {

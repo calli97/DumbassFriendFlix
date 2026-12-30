@@ -26,6 +26,7 @@ A private, self-hosted video-sharing platform built for sharing movies and video
 ### Board Games
 - Any registered user can open a room, and the others join it from the **Games** section
 - Several matches at once, saved on every move
+- Any player can save the game to a list, overwrite it later and continue it another day
 - The games live in this repo (`games/catalog`). Setup and how to add one: [games/README.md](games/README.md)
 
 ### User Management (Admin)
@@ -182,6 +183,8 @@ Base URL: `/api/v1`
 | GET | `/games/rooms` | List open rooms | User |
 | POST | `/games/rooms` | Open a room | User |
 | DELETE | `/games/rooms/:id` | Close a room | Host or Admin |
+| GET | `/games/saves` | List saved games | User |
+| DELETE | `/games/saves/:id` | Delete a saved game | Its players or Admin |
 | WS | `/games/rooms/:id/ws` | Play in a room | User |
 | GET | `/users` | List users | Admin |
 | POST | `/users` | Create user | Admin |

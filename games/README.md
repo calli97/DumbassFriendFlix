@@ -74,7 +74,7 @@ Al cambiar uno que ya está, subir `version` en `boardgame.json`:
 - **patch** (0.5.1 → 0.5.2) si no cambian las reglas ni el estado guardado: las
   partidas en curso siguen.
 - **minor** o **major** si cambian: esas partidas no se pueden seguir, y su sala
-  pide elegir un juego de nuevo.
+  pide elegir un juego de nuevo. Las partidas guardadas de ese juego tampoco.
 
 ## Reglas de las salas
 
@@ -85,6 +85,19 @@ Al cambiar uno que ya está, subir `version` en `boardgame.json`:
 - Hasta 5 salas por host. Las cierra el host o un ADMIN de la plataforma. Las
   vacías y sin partida en curso se borran solas a las 24 horas.
 - A un usuario borrado de la plataforma se lo desconecta en menos de un minuto.
+
+## Partidas guardadas
+
+- *Save game* lo ven los jugadores y el host durante la partida. Hace una copia
+  con nombre: nueva, o encima de otra del mismo juego.
+- Es aparte de lo que se guarda solo en cada jugada, que es lo que permite volver
+  a una sala abierta o reiniciar el servicio.
+- Todos ven la lista. Seguir, sobrescribir o borrar una puede quien la jugó, quien
+  la guardó o un ADMIN de la plataforma.
+- Se sigue desde la lista (abre una sala nueva) o desde una sala, si es el host.
+  Cada lugar queda para quien lo jugaba; el host puede liberarlo para otra persona.
+- Seguir una partida no gasta la copia: queda como estaba hasta que alguien la
+  sobrescriba o la borre.
 
 ## Desarrollo
 

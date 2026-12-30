@@ -4,12 +4,13 @@ import { ApiError } from '../api/client';
 import { gamesApi } from '../api/games.api';
 import { CreateRoomModal } from '../components/games/CreateRoomModal';
 import { PhaseBadge } from '../components/games/PhaseBadge';
+import { SavedGamesList } from '../components/games/SavedGamesList';
 import { AdminLayout } from '../components/layout/AdminLayout';
 import { UserLayout } from '../components/layout/UserLayout';
 import { Button } from '../components/ui/Button';
 import { Spinner } from '../components/ui/Spinner';
 import { useAuth } from '../context/AuthContext';
-import { GameInfo, RoomSummary } from '../types/game.types';
+import { GameInfo, RoomSummary, SavedGame } from '../types/game.types';
 
 const REFRESH_MS = 5000;
 
@@ -46,13 +47,22 @@ export function GamesPage() {
   }, [rooms, games.length]);
 
   async function handleClose(room: RoomSummary) {
-    if (!confirm(`Close "${room.name}"?${room.phase === 'playing' ? ' Its match will be lost.' : ''}`)) return;
+    if (!confirm(`Close "${room.name}"?${room.phase === 'playing' ? ' Its match will be lost, except what was saved.' : ''}`)) return;
     try {
       await gamesApi.closeRoom(room.id);
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'Failed to close the room');
     }
     void loadRooms();
+  }
+
+  async function handleContinue(save: SavedGame) {
+    try {
+      const { id } = await gamesApi.createRoom({ name: save.name, save: save.id });
+      navigate(`/games/${id}`);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Failed to continue the game');
+    }
   }
 
   const Layout = isAdmin ? AdminLayout : UserLayout;
@@ -122,6 +132,14 @@ export function GamesPage() {
           ))}
         </ul>
       )}
+
+      <section className="mt-10">
+        <h2 className="text-lg font-semibold text-slate-900">Saved games</h2>
+        <p className="text-sm text-slate-500 mt-0.5 mb-4">
+          Matches someone saved with the Save game button. Whoever played one can continue it in a new room.
+        </p>
+        <SavedGamesList action="Continue" onPick={handleContinue} />
+      </section>
 
       <CreateRoomModal
         open={modalOpen}
