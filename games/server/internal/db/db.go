@@ -115,3 +115,30 @@ type Room struct {
 }
 
 func (Room) TableName() string { return "rooms" }
+
+// Snapshot is what it takes to go on with a match.
+type Snapshot struct {
+	GameID      string `gorm:"column:game_id"`
+	GameVersion string `gorm:"column:game_version"`
+	Seed        string `gorm:"column:seed"`
+	RNGState    []byte `gorm:"column:rng_state"`
+	Players     string `gorm:"column:players"`
+	UserIDs     string `gorm:"column:user_ids"`
+	Options     string `gorm:"column:options"`
+	State       string `gorm:"column:state"`
+	Status      string `gorm:"column:status"`
+	Seq         int    `gorm:"column:seq"`
+}
+
+// Save is a saved game.
+type Save struct {
+	ID          int64  `gorm:"column:id;primaryKey"`
+	Name        string `gorm:"column:name"`
+	SavedByID   string `gorm:"column:saved_by_id"`
+	SavedByName string `gorm:"column:saved_by_name"`
+	Snapshot    `gorm:"embedded"`
+	CreatedAt   time.Time `gorm:"column:created_at"`
+	UpdatedAt   time.Time `gorm:"column:updated_at;autoUpdateTime:false"`
+}
+
+func (Save) TableName() string { return "saves" }

@@ -2,7 +2,7 @@
 // configuring to playing to results. There can be any number of them at once,
 // each with its own host (whoever created it) and its own match.
 //
-// The messages are mirrored in client/src/games/protocol.ts.
+// The messages are mirrored in client/src/types/game.types.ts.
 package room
 
 import (
@@ -76,6 +76,11 @@ type State struct {
 	Seats     []Seat            `json:"seats"`
 	Options   game.OptionValues `json:"options"`
 	CanRemove bool              `json:"canRemove"`
+	// SaveID is the saved game this match comes from or was last saved to.
+	SaveID *int64 `json:"saveId,omitempty"`
+	// Loaded is the name of the saved game waiting to go on. Its seats can only
+	// change hands (one without userId is free) and its options are fixed.
+	Loaded string `json:"loaded,omitempty"`
 }
 
 // Summary is a row in the list of rooms.
@@ -94,6 +99,20 @@ type Summary struct {
 	UpdatedAt  time.Time `json:"updatedAt"`
 }
 
+// SaveInfo is a row in the list of saved games.
+type SaveInfo struct {
+	ID        int64     `json:"id"`
+	Name      string    `json:"name"`
+	GameID    string    `json:"gameId"`
+	GameName  string    `json:"gameName"`
+	Players   []string  `json:"players"`
+	SavedBy   string    `json:"savedBy"`
+	Moves     int       `json:"moves"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Available bool      `json:"available"` // the current version of its game can go on with it
+	Mine      bool      `json:"mine"`      // the one asking can continue, overwrite and delete it
+}
+
 type clientMsg struct {
 	T        string            `json:"t"`
 	Text     string            `json:"text"`
@@ -105,6 +124,8 @@ type clientMsg struct {
 	PlayerID string            `json:"playerId"`
 	MoveID   string            `json:"moveId"`
 	Move     json.RawMessage   `json:"move"`
+	Name     string            `json:"name"`
+	SaveID   *int64            `json:"saveId"`
 }
 
 type welcomeMsg struct {
@@ -139,6 +160,12 @@ type moveResultMsg struct {
 	MoveID string          `json:"moveId"`
 	OK     bool            `json:"ok"`
 	Error  *game.MoveError `json:"error,omitempty"`
+}
+
+type savedMsg struct {
+	T    string `json:"t"` // match.saved
+	Name string `json:"name"`
+	By   string `json:"by"`
 }
 
 type errorMsg struct {

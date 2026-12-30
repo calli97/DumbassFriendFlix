@@ -333,16 +333,21 @@ func (e *Engine) Load(ctx context.Context, id int64, pkg *game.Package) (*Match,
 	if err != nil {
 		return nil, nil, err
 	}
+	return e.open(row, pkg)
+}
+
+// open arma la partida de una fila.
+func (e *Engine) open(row db.Match, pkg *game.Package) (*Match, map[string]string, error) {
 	var players []game.Player
 	var options game.OptionValues
 	userIDs := map[string]string{}
 	if err := errors.Join(json.Unmarshal([]byte(row.Players), &players), json.Unmarshal([]byte(row.Options), &options),
 		json.Unmarshal([]byte(row.UserIDs), &userIDs)); err != nil {
-		return nil, nil, fmt.Errorf("partida %d dañada: %w", id, err)
+		return nil, nil, fmt.Errorf("partida %d dañada: %w", row.ID, err)
 	}
 	rng := &mrand.ChaCha8{}
 	if err := rng.UnmarshalBinary(row.RNGState); err != nil {
-		return nil, nil, fmt.Errorf("partida %d: generador: %w", id, err)
+		return nil, nil, fmt.Errorf("partida %d: generador: %w", row.ID, err)
 	}
 	rt, err := e.runtime(pkg)
 	if err != nil {
@@ -354,6 +359,32 @@ func (e *Engine) Load(ctx context.Context, id int64, pkg *game.Package) (*Match,
 		return nil, nil, err
 	}
 	return m, userIDs, nil
+}
+
+// Snapshot copia la partida como está ahora, para guardarla aparte.
+func (m *Match) Snapshot() db.Snapshot {
+	r := m.row
+	return db.Snapshot{GameID: r.GameID, GameVersion: r.GameVersion, Seed: r.Seed, RNGState: r.RNGState, Players: r.Players,
+		UserIDs: r.UserIDs, Options: r.Options, State: r.State, Status: r.Status, Seq: r.Seq}
+}
+
+// Resume arranca una partida nueva desde una copia, con players en los lugares
+// (los mismos ids, quizás con otra gente). La copia queda como estaba.
+func (e *Engine) Resume(ctx context.Context, pkg *game.Package, s db.Snapshot, players []game.Player, userIDs map[string]string) (*Match, error) {
+	pj, _ := json.Marshal(players)
+	uj, _ := json.Marshal(userIDs)
+	now := e.now()
+	row := db.Match{GameID: s.GameID, GameVersion: pkg.Manifest.Version, Seed: s.Seed, RNGState: s.RNGState, Players: string(pj),
+		UserIDs: string(uj), Options: s.Options, State: s.State, Status: s.Status, Seq: s.Seq, Phase: db.MatchPlaying,
+		CreatedAt: now, UpdatedAt: now}
+	m, _, err := e.open(row, pkg)
+	if err != nil {
+		return nil, err
+	}
+	if err := e.DB.WithContext(ctx).Create(&m.row).Error; err != nil {
+		return nil, fmt.Errorf("guardar la partida: %w", err)
+	}
+	return m, nil
 }
 
 // Delete borra una partida y sus jugadas.

@@ -17,6 +17,7 @@ import (
 
 	"github.com/calli97/DumbassFriendFlix/games/server/internal/catalog"
 	"github.com/calli97/DumbassFriendFlix/games/server/internal/db"
+	"github.com/calli97/DumbassFriendFlix/games/server/internal/game"
 	"github.com/calli97/DumbassFriendFlix/games/server/internal/gameengine"
 )
 
@@ -84,9 +85,29 @@ func (h *Hub) restore(ctx context.Context, row db.Room) *Room {
 	for _, x := range s.Seats {
 		r.seats[x.Seat] = x
 	}
-	r.options, r.phase = s.Options, PhaseUnavailable
+	r.options, r.saveID, r.phase = s.Options, s.SaveID, PhaseUnavailable
 	r.pkg = h.Catalog.Get(r.gameID)
 	if r.pkg == nil {
+		return r
+	}
+	if r.matchID == nil && r.saveID != nil {
+		id, seated := *r.saveID, r.seats
+		r.toConfiguring()
+		save, pkg, err := h.findSave(ctx, id)
+		if err != nil {
+			r.log().Warn("saved game can't go on", "save", id, "err", err)
+			r.seats, r.options = map[int]Seat{}, r.pkg.Manifest.DefaultOptions()
+			return r
+		}
+		r.setLoaded(save, pkg)
+		for n, s := range r.seats {
+			if old, ok := seated[n]; ok && old.ID == s.ID && !s.Left {
+				r.vacate(n)
+				if old.UserID != "" {
+					r.occupy(n, old.UserID, old.Name)
+				}
+			}
+		}
 		return r
 	}
 	if r.matchID == nil {
@@ -141,13 +162,26 @@ func (h *Hub) loadMatch(ctx context.Context, r *Room) (*gameengine.Match, map[st
 
 // Create opens a room hosted by u.
 func (h *Hub) Create(ctx context.Context, u User, name, gameID string) (*Room, error) {
-	name = strings.TrimSpace(name)
-	if n := utf8.RuneCountInString(name); n == 0 || n > MaxNameLen || messyText(name) {
-		return nil, ErrBadName
-	}
 	pkg := h.Catalog.Get(gameID)
 	if pkg == nil {
 		return nil, ErrBadGame
+	}
+	return h.create(ctx, u, name, pkg, nil)
+}
+
+// CreateFromSave opens a room hosted by u to go on with a saved game.
+func (h *Hub) CreateFromSave(ctx context.Context, u User, name string, saveID int64) (*Room, error) {
+	save, pkg, err := h.usableSave(ctx, u, saveID)
+	if err != nil {
+		return nil, err
+	}
+	return h.create(ctx, u, name, pkg, save)
+}
+
+func (h *Hub) create(ctx context.Context, u User, name string, pkg *game.Package, save *db.Save) (*Room, error) {
+	name, ok := cleanName(name)
+	if !ok {
+		return nil, ErrBadName
 	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -163,15 +197,24 @@ func (h *Hub) Create(ctx context.Context, u User, name, gameID string) (*Room, e
 		return nil, ErrTooMany
 	}
 	r := h.newRoom(strings.ToLower(rand.Text()[:12]))
-	r.name, r.hostID, r.hostName, r.gameID, r.pkg = name, u.ID, u.Name, gameID, pkg
+	r.name, r.hostID, r.hostName, r.gameID, r.pkg = name, u.ID, u.Name, pkg.Manifest.ID, pkg
 	r.options, r.phase = pkg.Manifest.DefaultOptions(), PhaseConfiguring
 	r.createdAt, r.hostSince = h.now(), h.now()
+	if save != nil {
+		r.setLoaded(save, pkg)
+	}
 	r.save(ctx)
 	if h.rooms == nil {
 		h.rooms = map[string]*Room{}
 	}
 	h.rooms[r.id] = r
 	return r, nil
+}
+
+func cleanName(s string) (string, bool) {
+	s = strings.TrimSpace(s)
+	n := utf8.RuneCountInString(s)
+	return s, n > 0 && n <= MaxNameLen && !messyText(s)
 }
 
 // Get returns an open room, or nil.
