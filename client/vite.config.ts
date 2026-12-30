@@ -19,6 +19,7 @@ export default defineConfig({
     // Proxy API requests to avoid CORS issues in development
     proxy: {
       '/api': {
+        ws: true, // game rooms
         target: process.env.VITE_BACKEND_URL ?? 'http://localhost:3000',
         changeOrigin: true,
         proxyTimeout: 3_600_000, // 1 hour — large video uploads can take a long time
