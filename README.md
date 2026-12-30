@@ -24,6 +24,11 @@ A private, self-hosted video-sharing platform built for sharing movies and video
 - Admins manage request status: `PENDING` → `IN_PROGRESS` → `COMPLETED` / `REJECTED`
 - Requests can be linked to the actual media once it's been added
 
+### Board Games
+- Any registered user can open a room, and the others join it from the **Games** section
+- Several matches at once, saved on every move
+- The games live in this repo (`games/catalog`). Setup and how to add one: [games/README.md](games/README.md)
+
 ### User Management (Admin)
 - Create, update, and delete users
 - Assign and revoke roles per user
@@ -39,6 +44,7 @@ A private, self-hosted video-sharing platform built for sharing movies and video
 | Auth | Passport.js + JWT |
 | Uploads | TUS Server + TUS.js client |
 | Storage | Local filesystem or MinIO |
+| Board games | Go service + SQLite |
 
 ---
 
@@ -91,6 +97,10 @@ MINIO_PASSWORD=your-minio-secret-key
 MINIO_HOST=http://your-minio-host
 MINIO_PORT=9000
 MINIO_BUCKET=your-bucket-name
+
+# Board games service (required for the games section, 16+ characters)
+GAMES_SECRET=another-long-random-secret
+GAMES_PORT=3100
 ```
 
 ### Client (`client/.env`)
@@ -169,6 +179,11 @@ Base URL: `/api/v1`
 | GET | `/requests` | List requests | User |
 | POST | `/requests` | Submit a request | User |
 | PATCH | `/requests/:id` | Update request status | Admin |
+| GET | `/games/catalog` | List the games available | User |
+| GET | `/games/rooms` | List open rooms | User |
+| POST | `/games/rooms` | Open a room | User |
+| DELETE | `/games/rooms/:id` | Close a room | Host or Admin |
+| WS | `/games/rooms/:id/ws` | Play in a room | User |
 | GET | `/users` | List users | Admin |
 | POST | `/users` | Create user | Admin |
 | PATCH | `/users/:id` | Update user | Admin |
