@@ -1,0 +1,31 @@
+{
+  "name": "boardgame-colonos",
+  "private": true,
+  "version": "0.2.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "test": "node --test 'src/**/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "check": "node scripts/check-logic.mjs dist/logic.js"
+  },
+  "dependencies": {
+    "@boardgames/logic": "0.3.0",
+    "@boardgames/protocol": "0.3.0",
+    "@boardgames/react": "0.3.0",
+    "motion": "^15.0.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@boardgames/testing": "0.3.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4"
+  }
+}
