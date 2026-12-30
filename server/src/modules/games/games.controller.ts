@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseIntPipe, Post, Req, Res, UseGuards } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -37,6 +37,19 @@ export class GamesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   closeRoom(@Param('id') id: string, @CurrentUser() user: AuthenticatedUser): Promise<void> {
     return this.gamesService.call('DELETE', `/rooms/${encodeURIComponent(id)}`, user);
+  }
+
+  @Get('saves')
+  @UseGuards(JwtAuthGuard)
+  saves(@CurrentUser() user: AuthenticatedUser): Promise<unknown> {
+    return this.gamesService.call('GET', '/saves', user);
+  }
+
+  @Delete('saves/:id')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteSave(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: AuthenticatedUser): Promise<void> {
+    return this.gamesService.call('DELETE', `/saves/${id}`, user);
   }
 
   /**
