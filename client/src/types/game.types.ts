@@ -38,6 +38,22 @@ export interface RoomSummary {
   updatedAt: string;
 }
 
+/** A copy of a match that someone saved on purpose */
+export interface SavedGame {
+  id: number;
+  name: string;
+  gameId: string;
+  gameName: string;
+  players: string[];
+  savedBy: string;
+  moves: number;
+  updatedAt: string;
+  /** The current version of its game can go on with it */
+  available: boolean;
+  /** This user can continue, overwrite and delete it */
+  mine: boolean;
+}
+
 export interface Member {
   userId: string;
   name: string;
@@ -68,6 +84,13 @@ export interface RoomState {
   options: OptionValues | null;
   /** The game lets the host remove a player who disconnected */
   canRemove: boolean;
+  /** Saved game this match comes from or was last saved to */
+  saveId?: number;
+  /**
+   * Name of the saved game waiting to go on. Its options are fixed and its seats
+   * can only change hands: one with an empty userId is free.
+   */
+  loaded?: string;
 }
 
 export type GameStatus =
@@ -99,9 +122,12 @@ export type ClientMessage =
   | { t: 'host.transfer'; userId: string }
   | { t: 'host.chooseGame'; game: string }
   | { t: 'host.setOptions'; options: OptionValues }
+  | { t: 'host.loadSave'; saveId: number }
   | { t: 'host.start' }
   | { t: 'host.reset' }
   | { t: 'host.removePlayer'; playerId: string }
+  // Players and host. With saveId it goes over that saved game:
+  | { t: 'match.save'; name: string; saveId?: number }
   | { t: 'match.move'; moveId: string; move: Json };
 
 export type ServerMessage =
@@ -110,5 +136,6 @@ export type ServerMessage =
   | { t: 'chat'; from: string; text: string; at: string }
   | ({ t: 'match.state' } & MatchState)
   | { t: 'match.moveResult'; moveId: string; ok: boolean; error?: MoveError }
+  | { t: 'match.saved'; name: string; by: string }
   | { t: 'error'; code: string; message: string }
   | { t: 'closed' };
