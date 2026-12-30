@@ -8,6 +8,8 @@ import { MediaPage } from '../pages/MediaPage';
 import { VideoListPage } from '../pages/VideoListPage';
 import { VideoPlayerPage } from '../pages/VideoPlayerPage';
 import { RequestsPage } from '../pages/RequestsPage';
+import { GamesPage } from '../pages/GamesPage';
+import { GameRoomPage } from '../pages/GameRoomPage';
 
 function RootRedirect() {
   const { isAuthenticated, user } = useAuth();
@@ -30,6 +32,8 @@ export function AppRouter() {
           <Route path="/videos" element={<VideoListPage />} />
           <Route path="/videos/:id" element={<VideoPlayerPage />} />
           <Route path="/requests" element={<RequestsPage />} />
+          <Route path="/games" element={<GamesPage />} />
+          <Route path="/games/:id" element={<GameRoomPage />} />
         </Route>
 
         {/* Admin-only */}

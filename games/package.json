@@ -1,0 +1,21 @@
+{
+  "name": "@dumbassfriendflix/games",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "sdk/protocol",
+    "sdk/logic",
+    "sdk/testing",
+    "sdk/react",
+    "catalog/*"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}

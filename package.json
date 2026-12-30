@@ -8,6 +8,10 @@
   "scripts": {
     "server:dev": "npm run dev --workspace=server",
     "server:build": "npm run build --workspace=server",
-    "server:start": "npm run start:prod --workspace=server"
+    "server:start": "npm run start:prod --workspace=server",
+    "games:install": "npm ci --prefix games",
+    "games:build": "npm run build --prefix games --",
+    "games:start": "pm2 start games/ecosystem.config.cjs",
+    "games:test": "npm test --prefix games"
   }
 }
